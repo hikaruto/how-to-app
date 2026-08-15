@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="How to">
+<title>How to - 業務記録アプリ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --green:#185C37;
+    --green-light:#E8F5E9;
+    --green-mid:#217346;
+    --gray-bg:#F7F7F7;
+    --border:#D9D9D9;
+    --text:#1A1A1A;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:#fff;color:var(--text);
+    font-family:-apple-system,'Hiragino Sans','Yu Gothic',sans-serif;}
+  #app{max-width:600px;margin:0 auto;min-height:100vh;background:#fff;
+    padding-bottom:90px;}
+  header.topbar{position:sticky;top:0;z-index:10;background:#fff;
+    border-bottom:3px solid var(--green);padding:14px 16px;
+    display:flex;align-items:center;justify-content:space-between;}
+  header.topbar h1{font-size:18px;margin:0;color:var(--green);font-weight:700;}
+  header.topbar button.back{background:none;border:none;color:var(--green);
+    font-size:15px;padding:6px 8px;}
+  .screen{padding:16px;display:none;}
+  .screen.active{display:block;}
+  .folder-card{background:var(--gray-bg);border:1px solid var(--border);
+    border-left:5px solid var(--green);border-radius:8px;padding:14px 16px;
+    margin-bottom:10px;display:flex;justify-content:space-between;
+    align-items:center;cursor:pointer;}
+  .folder-card .fname{font-weight:600;font-size:15px;}
+  .folder-card .fmeta{font-size:12px;color:#777;margin-top:2px;}
+  .btn{background:var(--green);color:#fff;border:none;border-radius:8px;
+    padding:12px 18px;font-size:15px;font-weight:600;cursor:pointer;
+    width:100%;}
+  .btn.secondary{background:#fff;color:var(--green);border:2px solid var(--green);}
+  .btn.small{width:auto;padding:8px 14px;font-size:13px;}
+  .btn.danger{background:#fff;color:#B3261E;border:2px solid #B3261E;}
+  .fab-row{display:flex;gap:10px;margin-top:14px;}
+  input[type=text],textarea{width:100%;border:1px solid var(--border);
+    border-radius:6px;padding:10px;font-size:15px;font-family:inherit;
+    margin-bottom:10px;background:#fff;}
+  textarea{min-height:120px;resize:vertical;}
+  label.field-label{font-size:13px;color:#555;font-weight:600;
+    display:block;margin-bottom:4px;}
+  .entry-card{background:#fff;border:1px solid var(--border);border-radius:8px;
+    padding:12px 14px;margin-bottom:10px;}
+  .entry-card .etitle{font-weight:700;font-size:15px;color:var(--green);}
+  .entry-card .emeta{font-size:11px;color:#999;margin-bottom:6px;}
+  .entry-card .etext{font-size:14px;line-height:1.6;white-space:pre-wrap;
+    margin:6px 0;}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+  .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:6px;
+    border:1px solid var(--border);}
+  .rec-panel{background:var(--green-light);border-radius:10px;padding:20px;
+    text-align:center;margin-bottom:16px;}
+  .rec-btn{width:88px;height:88px;border-radius:50%;background:var(--green);
+    border:none;color:#fff;font-size:13px;font-weight:700;margin:0 auto;
+    display:flex;align-items:center;justify-content:center;}
+  .rec-btn.recording{background:#B3261E;animation:pulse 1.4s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(179,38,30,.5);}
+    70%{box-shadow:0 0 0 14px rgba(179,38,30,0);}
+    100%{box-shadow:0 0 0 0 rgba(179,38,30,0);}}
+  .rec-status{font-size:13px;color:var(--green);margin-top:10px;font-weight:600;}
+  .img-attach-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .img-attach-row .thumb-wrap{position:relative;}
+  .img-attach-row img{width:70px;height:70px;object-fit:cover;border-radius:6px;
+    border:1px solid var(--border);}
+  .img-attach-row .rm{position:absolute;top:-6px;right:-6px;background:#B3261E;
+    color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;
+    border:none;line-height:20px;}
+  .add-img-btn{width:70px;height:70px;border:2px dashed var(--border);
+    border-radius:6px;background:#fff;color:var(--green);font-size:24px;}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:var(--green);color:#fff;padding:10px 20px;border-radius:20px;
+    font-size:13px;z-index:100;opacity:0;transition:opacity .3s;}
+  .toast.show{opacity:1;}
+  .empty-hint{text-align:center;color:#999;font-size:13px;padding:40px 10px;}
+  audio{width:100%;margin-top:6px;}
+  .section-title{font-size:13px;color:#666;font-weight:700;margin:16px 0 8px;
+    text-transform:uppercase;letter-spacing:.5px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button class="back" id="backBtn" style="visibility:hidden;">＜ 戻る</button>
+    <h1 id="pageTitle">How to</h1>
+    <span style="width:50px;"></span>
+  </header>
+
+  <!-- フォルダ一覧 -->
+  <div class="screen active" id="screen-folders">
+    <div id="folderList"></div>
+    <div class="empty-hint" id="folderEmptyHint" style="display:none;">
+      まだフォルダがありません。<br>右下の＋から作成してください。
+    </div>
+    <div class="fab-row">
+      <button class="btn" id="newFolderBtn">＋ 新規フォルダを作成</button>
+    </div>
+  </div>
+
+  <!-- フォルダ詳細 -->
+  <div class="screen" id="screen-folder-detail">
+    <div id="entryList"></div>
+    <div class="empty-hint" id="entryEmptyHint" style="display:none;">
+      このフォルダにはまだ記録がありません。
+    </div>
+    <div class="fab-row">
+      <button class="btn" id="addEntryBtn">＋ 記録を追加(録音)</button>
+    </div>
+    <div class="fab-row">
+      <button class="btn secondary" id="exportPdfBtn">📄 このフォルダをA4 PDFに出力</button>
+    </div>
+  </div>
+
+  <!-- 記録追加(録音) -->
+  <div class="screen" id="screen-record">
+    <div class="rec-panel">
+      <button class="rec-btn" id="recBtn">録音<br>開始</button>
+      <div class="rec-status" id="recStatus">待機中</div>
+    </div>
+    <label class="field-label">タイトル(業務内容)</label>
+    <input type="text" id="entryTitle" placeholder="例:クレーム受付時の初期対応手順">
+    <label class="field-label">説明・要約(音声認識テキストを編集できます)</label>
+    <textarea id="entryText" placeholder="録音すると音声認識テキストがここに入ります。手動で編集・要約してください。"></textarea>
+    <label class="field-label">記載例の画像を添付</label>
+    <div class="img-attach-row" id="imgAttachRow">
+      <button class="add-img-btn" id="addImgBtn">＋</button>
+    </div>
+    <input type="file" id="imgInput" accept="image/*" multiple style="display:none;">
+    <audio id="audioPreview" controls style="display:none;"></audio>
+    <div class="fab-row">
+      <button class="btn" id="saveEntryBtn">この記録を保存</button>
+    </div>
+  </div>
+
+  <!-- 記録詳細 -->
+  <div class="screen" id="screen-entry-detail">
+    <div id="entryDetailBody"></div>
+    <div class="fab-row">
+      <button class="btn danger" id="deleteEntryBtn">この記録を削除</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== IndexedDB ヘルパー ===== */
+const DB_NAME = 'howto_db_v1';
+let db;
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e)=>{
+      const d = e.target.result;
+      if(!d.objectStoreNames.contains('folders')){
+        d.createObjectStore('folders',{keyPath:'id'});
+      }
+      if(!d.objectStoreNames.contains('entries')){
+        const s = d.createObjectStore('entries',{keyPath:'id'});
+        s.createIndex('folderId','folderId',{unique:false});
+      }
+    };
+    req.onsuccess = (e)=>{ db = e.target.result; resolve(db); };
+    req.onerror = (e)=> reject(e);
+  });
+}
+function tx(store, mode='readonly'){
+  return db.transaction(store, mode).objectStore(store);
+}
+function dbAdd(store, obj){
+  return new Promise((res,rej)=>{
+    const r = tx(store,'readwrite').add(obj);
+    r.onsuccess=()=>res(obj); r.onerror=(e)=>rej(e);
+  });
+}
+function dbPut(store, obj){
+  return new Promise((res,rej)=>{
+    const r = tx(store,'readwrite').put(obj);
+    r.onsuccess=()=>res(obj); r.onerror=(e)=>rej(e);
+  });
+}
+function dbDelete(store, id){
+  return new Promise((res,rej)=>{
+    const r = tx(store,'readwrite').delete(id);
+    r.onsuccess=()=>res(); r.onerror=(e)=>rej(e);
+  });
+}
+function dbGetAll(store){
+  return new Promise((res,rej)=>{
+    const r = tx(store).getAll();
+    r.onsuccess=()=>res(r.result); r.onerror=(e)=>rej(e);
+  });
+}
+function dbGet(store, id){
+  return new Promise((res,rej)=>{
+    const r = tx(store).get(id);
+    r.onsuccess=()=>res(r.result); r.onerror=(e)=>rej(e);
+  });
+}
+function dbGetByIndex(store, idx, val){
+  return new Promise((res,rej)=>{
+    const r = tx(store).index(idx).getAll(val);
+    r.onsuccess=()=>res(r.result); r.onerror=(e)=>rej(e);
+  });
+}
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+
+/* ===== 画面遷移管理 ===== */
+let currentFolderId = null;
+let currentEntryId = null;
+let navStack = [];
+
+function showScreen(id, title, showBack){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('pageTitle').textContent = title;
+  document.getElementById('backBtn').style.visibility = showBack ? 'visible' : 'hidden';
+}
+document.getElementById('backBtn').onclick = ()=>{
+  if(navStack.length===0) return;
+  const prev = navStack.pop();
+  prev();
+};
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ===== フォルダ一覧 ===== */
+async function renderFolderList(){
+  showScreen('screen-folders','How to', false);
+  navStack = [];
+  const folders = await dbGetAll('folders');
+  folders.sort((a,b)=>b.createdAt-a.createdAt);
+  const list = document.getElementById('folderList');
+  list.innerHTML = '';
+  document.getElementById('folderEmptyHint').style.display = folders.length?'none':'block';
+  for(const f of folders){
+    const entries = await dbGetByIndex('entries','folderId',f.id);
+    const div = document.createElement('div');
+    div.className='folder-card';
+    div.innerHTML = `<div>
+        <div class="fname">${escapeHtml(f.name)}</div>
+        <div class="fmeta">${entries.length}件の記録・${new Date(f.createdAt).toLocaleDateString('ja-JP')}</div>
+      </div><div style="color:#999;">＞</div>`;
+    div.onclick = ()=> openFolder(f.id);
+    list.appendChild(div);
+  }
+}
+document.getElementById('newFolderBtn').onclick = async ()=>{
+  const name = prompt('フォルダ名(業務内容のカテゴリ)を入力してください', '');
+  if(!name) return;
+  await dbAdd('folders', {id:uid(), name:name.trim(), createdAt:Date.now()});
+  renderFolderList();
+};
+
+/* ===== フォルダ詳細 ===== */
+async function openFolder(id){
+  currentFolderId = id;
+  navStack.push(renderFolderList);
+  await renderFolderDetail();
+}
+async function renderFolderDetail(){
+  const folder = await dbGet('folders', currentFolderId);
+  showScreen('screen-folder-detail', folder.name, true);
+  const entries = await dbGetByIndex('entries','folderId',currentFolderId);
+  entries.sort((a,b)=>b.createdAt-a.createdAt);
+  const list = document.getElementById('entryList');
+  list.innerHTML='';
+  document.getElementById('entryEmptyHint').style.display = entries.length?'none':'block';
+  for(const e of entries){
+    const div = document.createElement('div');
+    div.className='entry-card';
+    let thumbHtml='';
+    if(e.images && e.images.length){
+      thumbHtml = '<div class="thumbs">'+e.images.slice(0,4).map(im=>
+        `<img src="${im.dataUrl}">`).join('')+'</div>';
+    }
+    div.innerHTML = `<div class="etitle">${escapeHtml(e.title||'(無題)')}</div>
+      <div class="emeta">${new Date(e.createdAt).toLocaleString('ja-JP')}</div>
+      <div class="etext">${escapeHtml(truncate(e.text||'',80))}</div>${thumbHtml}`;
+    div.onclick = ()=> openEntryDetail(e.id);
+    list.appendChild(div);
+  }
+}
+function truncate(s,n){ return s.length>n ? s.slice(0,n)+'…' : s; }
+function escapeHtml(s){
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+/* ===== 記録追加(録音) ===== */
+let mediaRecorder=null, audioChunks=[], recognizer=null, recognizing=false, currentAudioBlob=null;
+let attachedImages = []; // {dataUrl, blob}
+
+document.getElementById('addEntryBtn').onclick = ()=>{
+  attachedImages = [];
+  currentAudioBlob = null;
+  document.getElementById('entryTitle').value='';
+  document.getElementById('entryText').value='';
+  document.getElementById('audioPreview').style.display='none';
+  renderImgAttachRow();
+  navStack.push(renderFolderDetail);
+  showScreen('screen-record','記録を追加', true);
+};
+
+document.getElementById('recBtn').onclick = async ()=>{
+  const btn = document.getElementById('recBtn');
+  const status = document.getElementById('recStatus');
+  if(!recognizing){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      audioChunks = [];
+      let mime = '';
+      for(const m of ['audio/mp4','audio/webm','audio/aac','']){
+        if(m==='' || (window.MediaRecorder && MediaRecorder.isTypeSupported(m))){ mime=m; break; }
+      }
+      mediaRecorder = mime ? new MediaRecorder(stream,{mimeType:mime}) : new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (e)=>{ if(e.data.size>0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = ()=>{
+        currentAudioBlob = new Blob(audioChunks, {type: mediaRecorder.mimeType || 'audio/mp4'});
+        const url = URL.createObjectURL(currentAudioBlob);
+        const ap = document.getElementById('audioPreview');
+        ap.src = url; ap.style.display='block';
+        stream.getTracks().forEach(t=>t.stop());
+      };
+      mediaRecorder.start();
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(SR){
+        recognizer = new SR();
+        recognizer.lang = 'ja-JP';
+        recognizer.continuous = true;
+        recognizer.interimResults = true;
+        recognizer.onresult = (ev)=>{
+          let finalText = document.getElementById('entryText').dataset.finalText || '';
+          let interim = '';
+          for(let i=ev.resultIndex; i<ev.results.length; i++){
+            const t = ev.results[i][0].transcript;
+            if(ev.results[i].isFinal){ finalText += t; }
+            else { interim += t; }
+          }
+          document.getElementById('entryText').dataset.finalText = finalText;
+          document.getElementById('entryText').value = finalText + interim;
+        };
+        recognizer.onend = ()=>{ if(recognizing){ try{ recognizer.start(); }catch(e){} } };
+        recognizer.onerror = ()=>{};
+        document.getElementById('entryText').dataset.finalText = document.getElementById('entryText').value;
+        recognizer.start();
+      }
+      recognizing = true;
+      btn.classList.add('recording');
+      btn.innerHTML = '停止';
+      status.textContent = '録音中... (話した内容が下のテキストに反映されます)';
+    }catch(err){
+      alert('マイクへのアクセスが許可されていません。設定 > Safari > マイク をご確認ください。');
+    }
+  } else {
+    recognizing = false;
+    if(mediaRecorder && mediaRecorder.state!=='inactive') mediaRecorder.stop();
+    if(recognizer){ try{ recognizer.stop(); }catch(e){} }
+    btn.classList.remove('recording');
+    btn.innerHTML = '録音<br>開始';
+    status.textContent = '録音完了。内容を確認・編集してください。';
+  }
+};
+
+document.getElementById('addImgBtn').onclick = ()=> document.getElementById('imgInput').click();
+document.getElementById('imgInput').onchange = (e)=>{
+  const files = Array.from(e.target.files);
+  files.forEach(f=>{
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      attachedImages.push({dataUrl:reader.result});
+      renderImgAttachRow();
+    };
+    reader.readAsDataURL(f);
+  });
+  e.target.value='';
+};
+function renderImgAttachRow(){
+  const row = document.getElementById('imgAttachRow');
+  row.innerHTML='';
+  attachedImages.forEach((im,idx)=>{
+    const wrap = document.createElement('div');
+    wrap.className='thumb-wrap';
+    wrap.innerHTML = `<img src="${im.dataUrl}"><button class="rm">×</button>`;
+    wrap.querySelector('.rm').onclick=(ev)=>{ ev.stopPropagation(); attachedImages.splice(idx,1); renderImgAttachRow(); };
+    row.appendChild(wrap);
+  });
+  const addBtn = document.createElement('button');
+  addBtn.className='add-img-btn'; addBtn.textContent='＋';
+  addBtn.onclick = ()=> document.getElementById('imgInput').click();
+  row.appendChild(addBtn);
+}
+
+document.getElementById('saveEntryBtn').onclick = async ()=>{
+  const title = document.getElementById('entryTitle').value.trim();
+  const text = document.getElementById('entryText').value.trim();
+  if(!title && !text && attachedImages.length===0){
+    alert('タイトル・内容・画像のいずれかを入力してください。');
+    return;
+  }
+  let audioDataUrl = null;
+  if(currentAudioBlob){
+    audioDataUrl = await blobToDataUrl(currentAudioBlob);
+  }
+  const entry = {
+    id: uid(),
+    folderId: currentFolderId,
+    title, text,
+    images: attachedImages.map(im=>({dataUrl:im.dataUrl})),
+    audioDataUrl,
+    createdAt: Date.now()
+  };
+  await dbAdd('entries', entry);
+  toast('記録を保存しました');
+  navStack.pop();
+  renderFolderDetail();
+};
+function blobToDataUrl(blob){
+  return new Promise(res=>{
+    const r = new FileReader();
+    r.onload = ()=> res(r.result);
+    r.readAsDataURL(blob);
+  });
+}
+
+/* ===== 記録詳細 ===== */
+async function openEntryDetail(id){
+  currentEntryId = id;
+  navStack.push(renderFolderDetail);
+  const e = await dbGet('entries', id);
+  showScreen('screen-entry-detail', e.title||'記録詳細', true);
+  const body = document.getElementById('entryDetailBody');
+  let imgsHtml = '';
+  if(e.images && e.images.length){
+    imgsHtml = '<div class="section-title">添付画像</div><div class="thumbs" style="gap:10px;">'+
+      e.images.map(im=>`<img src="${im.dataUrl}" style="width:100px;height:100px;">`).join('')+'</div>';
+  }
+  let audioHtml = '';
+  if(e.audioDataUrl){
+    audioHtml = `<div class="section-title">録音</div><audio controls src="${e.audioDataUrl}"></audio>`;
+  }
+  body.innerHTML = `
+    <div class="emeta">${new Date(e.createdAt).toLocaleString('ja-JP')}</div>
+    <div class="section-title">内容</div>
+    <div class="etext">${escapeHtml(e.text||'(内容なし)')}</div>
+    ${imgsHtml}
+    ${audioHtml}
+  `;
+}
+document.getElementById('deleteEntryBtn').onclick = async ()=>{
+  if(!confirm('この記録を削除しますか?')) return;
+  await dbDelete('entries', currentEntryId);
+  navStack.pop();
+  renderFolderDetail();
+};
+
+/* ===== PDF出力(A4) ===== */
+document.getElementById('exportPdfBtn').onclick = async ()=>{
+  toast('PDFを作成中です...');
+  const folder = await dbGet('folders', currentFolderId);
+  let entries = await dbGetByIndex('entries','folderId',currentFolderId);
+  entries.sort((a,b)=>a.createdAt-b.createdAt);
+
+  const container = document.createElement('div');
+  container.style.width='794px';
+  container.style.padding='40px';
+  container.style.background='#ffffff';
+  container.style.fontFamily="'Hiragino Sans','Yu Gothic',sans-serif";
+  container.style.position='fixed';
+  container.style.left='-9999px';
+  container.style.top='0';
+
+  let html = `<div style="border-bottom:6px solid #185C37;padding-bottom:14px;margin-bottom:26px;">
+      <div style="font-size:26px;font-weight:700;color:#185C37;">${escapeHtml(folder.name)}</div>
+      <div style="font-size:12px;color:#777;margin-top:4px;">出力日時: ${new Date().toLocaleString('ja-JP')} / 全${entries.length}件</div>
+    </div>`;
+
+  for(const e of entries){
+    html += `<div style="margin-bottom:30px;">
+      <div style="background:#E8F5E9;border-left:5px solid #185C37;padding:8px 14px;margin-bottom:10px;">
+        <div style="font-size:16px;font-weight:700;color:#185C37;">${escapeHtml(e.title||'(無題)')}</div>
+        <div style="font-size:11px;color:#888;">${new Date(e.createdAt).toLocaleString('ja-JP')}</div>
+      </div>
+      <div style="font-size:14px;line-height:1.8;color:#222;margin-bottom:10px;">${escapeHtml(e.text||'')}</div>`;
+    if(e.images && e.images.length){
+      html += `<div style="display:flex;flex-wrap:wrap;gap:10px;">`;
+      for(const im of e.images){
+        html += `<img src="${im.dataUrl}" style="width:200px;height:200px;object-fit:cover;border:1px solid #ccc;border-radius:6px;">`;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+  container.innerHTML = html;
+  document.body.appendChild(container);
+
+  try{
+    const canvas = await html2canvas(container, {scale:2, backgroundColor:'#ffffff', useCORS:true});
+    document.body.removeChild(container);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p','mm','a4');
+    const pageWidth = 210, pageHeight = 297;
+    const imgWidth = pageWidth;
+    const imgHeight = canvas.height * imgWidth / canvas.width;
+    let heightLeft = imgHeight;
+    let position = 0;
+    pdf.addImage(imgData,'JPEG',0,position,imgWidth,imgHeight);
+    heightLeft -= pageHeight;
+    while(heightLeft > 0){
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData,'JPEG',0,position,imgWidth,imgHeight);
+      heightLeft -= pageHeight;
+    }
+    pdf.save(`${folder.name}_${Date.now()}.pdf`);
+    toast('PDFを書き出しました');
+  }catch(err){
+    document.body.removeChild(container);
+    alert('PDF作成に失敗しました: '+err.message);
+  }
+};
+
+/* ===== 初期化 ===== */
+openDB().then(renderFolderList);
+</script>
+</body>
+</html>
